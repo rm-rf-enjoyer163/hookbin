@@ -1,0 +1,81 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: hookbin-windows-x86_64.exe
+            bin: target/release/hookbin.exe
+          - os: ubuntu-latest
+            artifact: hookbin-linux-x86_64.tar.gz
+            bin: target/release/hookbin
+          - os: macos-latest
+            artifact: hookbin-macos-aarch64.tar.gz
+            bin: target/release/hookbin
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test & build stripped LTO release binary
+        run: |
+          cargo test
+          cargo build --release
+
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item ${{ matrix.bin }} dist/${{ matrix.artifact }}
+
+      - name: Package Unix tarball
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          tar -czf dist/${{ matrix.artifact }} -C target/release hookbin
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all platform binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh dist/
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" dist/* --clobber
+          else
+            gh release create "${{ github.ref_name }}" dist/* \
+              --title "${{ github.ref_name }} — Native Rust Release" \
+              --generate-notes
+          fi

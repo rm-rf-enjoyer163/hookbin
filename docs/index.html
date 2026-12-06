@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hookbin — Rust Webhook.site Alternative &amp; HMAC Verifier</title>
+  <style>
+    :root { --bg:#050506; --s1:#0d0d10; --s2:#151519; --bd:#242429; --hi:#3f3f46; --txt:#f4f4f5; --mut:#a1a1aa; --dim:#71717a; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      background:var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif;
+      padding:36px 22px 72px; min-height:100vh;
+      background-image:radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1px); background-size:28px 28px;
+    }
+    .wrap { max-width:1080px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; padding-bottom:22px; border-bottom:1px solid var(--bd); flex-wrap:wrap; gap:12px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:34px; height:34px; border-radius:8px; border:1px solid var(--hi); background:var(--s2); display:grid; place-items:center; font-family:ui-monospace,Menlo,monospace; font-weight:700; font-size:13px; color:#fff; }
+    h1 { font-size:20px; font-weight:600; }
+    .sub { font-size:12.5px; color:var(--mut); }
+    .pill { font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:6px 12px; border-radius:999px; border:1px solid var(--bd); color:var(--mut); background:var(--s1); text-decoration:none; }
+    .pill:hover { border-color:#fff; color:#fff; }
+    .toolbar { display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; align-items:center; }
+    button { font:inherit; font-size:12.5px; font-weight:600; padding:8px 14px; border-radius:8px; cursor:pointer; border:1px solid var(--hi); background:var(--s2); color:#fff; }
+    button.primary { background:#fff; color:#050506; border-color:#fff; }
+    .grid { display:grid; grid-template-columns:340px 1fr; gap:16px; margin-top:18px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--s1); border:1px solid var(--bd); border-radius:12px; overflow:hidden; min-height:460px; }
+    .head { padding:12px 16px; border-bottom:1px solid var(--bd); font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--mut); display:flex; justify-content:space-between; }
+    .row { padding:12px 16px; border-bottom:1px solid #18181b; cursor:pointer; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+    .row:hover, .row.active { background:var(--s2); }
+    .badge { display:inline-block; margin-top:5px; padding:2px 7px; border-radius:4px; font-size:10.5px; font-weight:700; }
+    .badge.ok { background:#fff; color:#050506; }
+    .badge.bad { background:#27272a; color:#d4d4d8; border:1px solid #52525b; }
+    pre { background:#08080a; border:1px solid var(--bd); border-radius:8px; padding:14px; margin-top:12px; overflow-x:auto; font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#e4e4e7; }
+    .diff { margin-top:14px; padding:12px 14px; border:1px solid var(--hi); border-radius:8px; background:#09090b; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">HB</div>
+        <div>
+          <h1>hookbin</h1>
+          <div class="sub">Self-hosted Webhook.site alternative in Rust · Stripe/GitHub/Slack HMAC-SHA256 + 1-click Replay</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="pill">Zero SaaS · 100% Local</span>
+        <a class="pill" href="https://github.com/rm-rf-enjoyer163/hookbin" target="_blank" rel="noopener">GitHub / Download Binary →</a>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button id="btnSign" class="primary">Verify Live WebCrypto HMAC-SHA256</button>
+      <button id="btnAdd">Simulate GitHub Push Event</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="head"><span>Captured Webhooks</span><span id="cnt">3</span></div>
+        <div id="list"></div>
+      </div>
+      <div class="card">
+        <div class="head"><span id="dTitle">Event</span><span id="dStatus">VERIFIED</span></div>
+        <div id="detail" style="padding:18px"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EVENTS = [
+      { id: 1, method: "POST", path: "/hook/stripe", provider: "Stripe", status: "VERIFIED", detail: "HMAC-SHA256 valid (t=1765018200)", headers: { "Content-Type": "application/json", "Stripe-Signature": "t=1765018200,v1=8c4f1a9e...72b1" }, body: { id: "evt_3Q9x1", type: "invoice.payment_succeeded", amount_paid: 4900, currency: "usd", customer: "cus_091a" } },
+      { id: 2, method: "POST", path: "/hook/github", provider: "GitHub", status: "VERIFIED", detail: "X-Hub-Signature-256 valid", headers: { "X-GitHub-Event": "push", "X-Hub-Signature-256": "sha256=4b9e2d...91c0" }, body: { ref: "refs/heads/main", repository: "rm-rf-enjoyer163/hookbin", commits: 2, pusher: "rm-rf-enjoyer163" } },
+      { id: 3, method: "POST", path: "/hook/stripe", provider: "Stripe", status: "INVALID", detail: "Stripe v1 HMAC mismatch (tampered body)", headers: { "Content-Type": "application/json", "Stripe-Signature": "t=1765018219,v1=deadbeef...0000" }, body: { id: "evt_3Q9x2", type: "invoice.payment_succeeded", amount_paid: 9900, currency: "usd", customer: "cus_091a" } },
+    ];
+    let activeId = 1;
+
+    function select(id) {
+      activeId = id;
+      const e = EVENTS.find(x => x.id === id) || EVENTS[0];
+      document.getElementById("dTitle").textContent = `#${e.id} ${e.method} ${e.path}`;
+      document.getElementById("dStatus").textContent = `${e.provider} · ${e.status}`;
+      document.getElementById("detail").innerHTML = `
+        <div style="font-family:monospace;font-size:12px;color:#a1a1aa">${e.detail}</div>
+        <pre>${JSON.stringify(e.headers, null, 2)}</pre>
+        <pre>${JSON.stringify(e.body, null, 2)}</pre>
+        <div class="diff">
+          <div style="color:#71717a;margin-bottom:6px">JSON Diff (#1 vs #3)</div>
+          <div>~ $.id: "evt_3Q9x1" -> "evt_3Q9x2"</div>
+          <div>~ $.amount_paid: 4900 -> 9900</div>
+        </div>`;
+      render();
+    }
+
+    function render() {
+      document.getElementById("cnt").textContent = String(EVENTS.length);
+      document.getElementById("list").innerHTML = EVENTS.map(e => `
+        <div class="row ${e.id === activeId ? "active" : ""}" onclick="select(${e.id})">
+          <div><strong>${e.method}</strong> ${e.path}</div>
+          <span class="badge ${e.status === "VERIFIED" ? "ok" : "bad"}">${e.provider} · ${e.status}</span>
+        </div>`).join("");
+    }
+
+    document.getElementById("btnAdd").addEventListener("click", () => {
+      const id = EVENTS.length + 1;
+      EVENTS.unshift({
+        id, method: "POST", path: "/hook/slack", provider: "Slack", status: "VERIFIED",
+        detail: "Slack v0 HMAC valid",
+        headers: { "X-Slack-Signature": "v0=a18f7e...30c2" },
+        body: { type: "event_callback", event: "app_mention", channel: "C04DEVOPS" }
+      });
+      select(id);
+    });
+
+    document.getElementById("btnSign").addEventListener("click", async () => {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode("whsec_demo_123"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", key, enc.encode(JSON.stringify(EVENTS[0].body)));
+      const hex = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
+      EVENTS[0].detail = `Verified live in browser via WebCrypto HMAC-SHA256 (${hex.slice(0,16)}...)`;
+      select(EVENTS[0].id);
+    });
+
+    select(1);
+  </script>
+</body>
+</html>

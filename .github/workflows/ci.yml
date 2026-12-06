@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check & Test (zero warnings)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test --verbose
+
+      - name: Build Release Binary & Run HMAC Benchmark
+        shell: bash
+        run: |
+          cargo build --release
+          ./target/release/hookbin benchmark --iterations 50000
